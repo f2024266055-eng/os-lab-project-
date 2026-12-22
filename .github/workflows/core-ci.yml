@@ -1,0 +1,41 @@
+name: MemLab core checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the C++ core
+        run: make -C core
+      - name: Run unit and CLI tests
+        run: make -C core test
+      - name: Install Valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Check for leaks
+        run: make -C core valgrind
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the three services
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Check the UI and API
+        run: |
+          curl --fail http://127.0.0.1:8080/
+          curl --fail http://127.0.0.1:8080/openapi.json
+          python3 tests/stack_smoke.py
+      - name: Collect service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

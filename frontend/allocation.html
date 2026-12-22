@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Contiguous Memory Map</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; background: #f4f6f8; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .bar { display: flex; height: 56px; border: 2px solid #333; background: #e5e7eb; }
+    .blk { display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 12px; border-right: 1px solid #fff; transition: width 0.3s ease; }
+    .free { background: #bbf7d0; color: #14532d; }
+    .used { background: #bfdbfe; color: #1e3a8a; font-weight: bold; }
+    .merged { outline: 3px solid #16a34a; }
+    #err { color: #b91c1c; font-weight: bold; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <p><a href="/">Back to MemLab</a></p><h3>Contiguous Memory Map Visualizer</h3>
+  <div id="err"></div>
+<div class="row">
+    <select id="algo">
+      <option value="FIRST_FIT">First Fit</option>
+      <option value="BEST_FIT">Best Fit</option>
+      <option value="WORST_FIT">Worst Fit</option>
+      <option value="NEXT_FIT">Next Fit</option>
+    </select>
+    <input id="total" type="number" value="100" min="1" placeholder="Total" />
+    <button onclick="initMem()">Reset</button>
+    <input id="pid" type="text" value="P1" placeholder="PID" />
+    <input id="sz" type="number" value="25" min="1" placeholder="Size" />
+    <button onclick="allocMem()">Allocate</button>
+    <button onclick="freeMem()">Free</button>
+  </div>
+
+  <div class="row" id="stats"></div>
+  <div class="bar" id="bar"></div>
+  <p id="msg">Ready.</p>
+
+ <script>
+    let total = 100, blocks = [], nf = 0;
+    const err = m => document.getElementById("err").textContent = m || "";
+    const msg = m => document.getElementById("msg").textContent = m;
+
+    function initMem() {
+      err(""); nf = 0;
+      total = parseInt(document.getElementById("total").value, 10);
+      if (!total || total < 1) return err("Total memory must be > 0.");
+      blocks = [{ id: null, size: total, free: true, merged: false }];
+      draw("Initialized");
+    }
+
+    function pickIndex(sz, algo) {
+      if (algo === "FIRST_FIT") return blocks.findIndex(b => b.free && b.size >= sz);
+      if (algo === "BEST_FIT") {
+        let best = -1;
+        blocks.forEach((b, i) => { if (b.free && b.size >= sz && (best === -1 || b.size < blocks[best].size)) best = i; });
+        return best;
+      }
+if (algo === "WORST_FIT") {
+        let worst = -1;
+        blocks.forEach((b, i) => { if (b.free && b.size >= sz && (worst === -1 || b.size > blocks[worst].size)) worst = i; });
+        return worst;
+      }
+      for (let k = 0; k < blocks.length; k++) {
+        const i = (nf + k) % blocks.length;
+        if (blocks[i].free && blocks[i].size >= sz) return i;
+      }
+      return -1;
+    }
+
+    async function allocMem() {
+      err("");
+      const id = document.getElementById("pid").value.trim();
+      const sz = parseInt(document.getElementById("sz").value, 10);
+      const algo = document.getElementById("algo").value;
+      if (!id || !sz || sz < 1) return err("Enter valid PID and size.");
+      if (blocks.some(b => !b.free && b.id === id)) return err("PID already allocated.");
+msg("Loading...");
+      await fetch("/api/simulate/allocation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ algorithm: algo, totalMemory: total, processId: id, size: sz })
+      }).catch(() => {});
+
+      blocks.forEach(b => b.merged = false);
+      const i = pickIndex(sz, algo);
+      if (i === -1) return err("Not enough contiguous space.");
+
+      const rem = blocks[i].size - sz;
+      const next = [{ id, size: sz, free: false, merged: false }];
+      if (rem > 0) next.push({ id: null, size: rem, free: true, merged: false });
+      blocks.splice(i, 1, ...next);
+      nf = (i + 1) % blocks.length;
+      draw(`Allocated ${sz} to ${id}.`);
+    }
+function freeMem() {
+      err("");
+      const id = document.getElementById("pid").value.trim();
+      const i = blocks.findIndex(b => !b.free && b.id === id);
+      if (i === -1) return err("PID not found.");
+
+      blocks.forEach(b => b.merged = false);
+      blocks[i].free = true; blocks[i].id = null;
+      let merged = false;
+
+      if (i + 1 < blocks.length && blocks[i + 1].free) {
+        blocks[i].size += blocks[i + 1].size;
+        blocks.splice(i + 1, 1);
+        merged = true;
+      }
+      if (i - 1 >= 0 && blocks[i - 1].free) {
+        blocks[i - 1].size += blocks[i].size;
+        blocks.splice(i, 1);
+        blocks[i - 1].merged = true;
+        merged = true;
+      } else if (merged) {
+        blocks[i].merged = true;
+      }
+      draw(merged ? `Freed ${id} & coalesced.` : `Freed ${id}.`);
+    }
+
+function draw(text) {
+      const bar = document.getElementById("bar");
+      bar.innerHTML = "";
+      if (!blocks.length) {
+        bar.innerHTML = "<div style='padding:16px'>Empty memory map.</div>";
+        return;
+      }
+      let used = 0, free = 0;
+      blocks.forEach(b => {
+        b.free ? free += b.size : used += b.size;
+        const div = document.createElement("div");
+        div.className = `blk ${b.free ? "free" : "used"} ${b.merged ? "merged" : ""}`;
+        div.style.width = `${Math.max((b.size / total) * 100, 5)}%`;
+        div.textContent = `${b.free ? "FREE" : b.id} (${b.size})`;
+        bar.appendChild(div);
+      });
+      document.getElementById("stats").innerHTML =
+        `<span>Total: <b>${total}</b></span> | <span>Used: <b>${used}</b></span> | <span>Free: <b>${free}</b></span> | <span>External Frag: <b>${free}</b></span>`;
+      if (text) msg(text);
+    }
+
+    initMem();
+  </script>
+</body>
+</html>
