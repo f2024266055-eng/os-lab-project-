@@ -11,21 +11,27 @@ permissions:
 jobs:
   core:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Compile the C++ core
         run: make -C core
       - name: Run unit and CLI tests
         run: make -C core test
-      - name: Install Valgrind
-        run: sudo apt-get update && sudo apt-get install -y valgrind
-      - name: Check for leaks
-        run: make -C core valgrind
+      - name: Check for leaks in the backend build image
+        run: |
+          docker build --target core -f backend/Dockerfile -t memlab-core-ci .
+          docker run --rm memlab-core-ci sh -ec '
+            apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 update
+            apt-get install -y --no-install-recommends valgrind libc6-dbg
+            make valgrind
+          '
 
   compose:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Start the three services
         run: docker compose up --build --wait --wait-timeout 180
       - name: Check the UI and API
