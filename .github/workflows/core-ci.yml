@@ -1,0 +1,47 @@
+name: MemLab core checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compile the C++ core
+        run: make -C core
+      - name: Run unit and CLI tests
+        run: make -C core test
+      - name: Check for leaks in the backend build image
+        run: |
+          docker build --target core -f backend/Dockerfile -t memlab-core-ci .
+          docker run --rm memlab-core-ci sh -ec '
+            apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 update
+            apt-get install -y --no-install-recommends valgrind libc6-dbg
+            make valgrind
+          '
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start the three services
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Check the UI and API
+        run: |
+          curl --fail http://127.0.0.1:8080/
+          curl --fail http://127.0.0.1:8080/openapi.json
+          python3 tests/stack_smoke.py
+      - name: Collect service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes
