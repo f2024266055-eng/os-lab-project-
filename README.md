@@ -16,6 +16,27 @@ Open [MemLab](http://localhost:8080) and create an account to use Saved Traces. 
 
 The included dev container runs MemLab in GitHub Codespaces and forwards port 8080. A public forwarded port provides an HTTPS URL for a classroom demo while the Codespace is running. The [deployment guide](docs/sprint-4/deployment.md) also covers a continuously running Linux server.
 
+## Short demo
+
+[Watch or download the 74-second Sprint 4 demo (MP4)](docs/sprint-4/memlab-sprint4-demo.mp4). The captioned walkthrough shows the public app, Saved Traces, the native allocator, and the live FIFO comparison.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Browser["1. Presentation · React dashboard and memory visualizers"]
+    Web["2. Web delivery · Codespaces HTTPS and Nginx frontend"]
+    API["3. Application API · Flask and Gunicorn"]
+    Core["4. Simulation core · C++ CLI"]
+    Data[("5. Persistence · MySQL")]
+    Browser <-->|HTTPS and JSON| Web
+    Web <-->|Proxied API requests| API
+    API <-->|JSON over stdin and stdout| Core
+    API <-->|Users, traces and simulation runs| Data
+```
+
+Nginx serves the browser interface and proxies API requests to Flask. Flask runs the C++ simulator as a subprocess and writes saved data directly to MySQL. Only the frontend web port is public.
+
 ## Core and tests
 
 ```sh
@@ -40,6 +61,10 @@ The public Linux smoke test sent the reference string `1, 2, 3, 4, 1, 2, 5, 1, 2
 
 Adding a fourth frame causes one more page fault under FIFO. The [verification workflow](.github/workflows/core-ci.yml) tests the counts and captures the login and Saved Traces screens from an isolated Linux stack.
 
+![Live MemLab comparison showing 9 FIFO faults with three frames and 10 with four](docs/sprint-4/screenshots/belady-live.png)
+
+The screenshot is from the public deployment. The displayed counts match both responses from the live Flask API and compiled C++ core.
+
 ## Sprint 4 evidence
 
 - [Login screenshot](docs/sprint-4/screenshots/login.png)
@@ -52,4 +77,4 @@ Adding a fourth frame causes one more page fault under FIFO. The [verification w
 
 ## AI use
 
-Codex assisted with the core integrations, tests, deployment setup, and documentation. The GitHub Actions logs record the build, smoke tests, and Valgrind results.
+Codex assisted with the core integrations, tests, deployment setup, documentation, and architecture diagram. It also scripted the live browser capture and added captions to the demo. The screenshots and video show the running application, and the GitHub Actions logs record the build, smoke tests, and Valgrind results.
