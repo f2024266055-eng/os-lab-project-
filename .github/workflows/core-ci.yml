@@ -28,7 +28,7 @@ jobs:
           '
 
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -36,7 +36,7 @@ jobs:
         run: docker compose up --build --wait --wait-timeout 180
       - name: Check the UI and API
         run: |
-          curl --fail http://127.0.0.1:8080/
+          curl --fail --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/
           curl --fail http://127.0.0.1:8080/openapi.json
           python3 tests/stack_smoke.py
       - name: Collect service logs on failure
@@ -47,7 +47,7 @@ jobs:
         run: docker compose down --volumes
 
   production:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       COMPOSE_FILE: docker-compose.yml:docker-compose.production.yml

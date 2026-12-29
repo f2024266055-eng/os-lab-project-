@@ -32,6 +32,13 @@ def capture(base_url, output):
         page.get_by_role("button", name="Save trace", exact=True).click()
         page.get_by_role("heading", name="Belady reference", exact=True).wait_for()
         page.screenshot(path=output / "saved-traces.png")
+
+        page.get_by_role("link", name="Memory map", exact=True).click()
+        page.get_by_role("button", name="Allocate", exact=True).click()
+        page.get_by_text("Allocated 25 to P1.", exact=True).wait_for()
+        page.screenshot(path=output / "allocation.png")
+        page.get_by_role("button", name="Free", exact=True).click()
+        page.get_by_text("Freed P1.", exact=True).wait_for()
         browser.close()
 
 

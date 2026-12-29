@@ -12,3 +12,4 @@ if [[ ! -f .env.codespaces ]]; then
 fi
 
 docker compose --env-file .env.codespaces up --build --wait --wait-timeout 180
+curl --fail --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/api/health
