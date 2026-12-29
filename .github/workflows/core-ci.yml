@@ -45,3 +45,43 @@ jobs:
       - name: Stop services
         if: always()
         run: docker compose down --volumes
+
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.production.yml
+      MEMLAB_DOMAIN: localhost
+      MEMLAB_DB_PASSWORD: sprint4-ci-database
+      MEMLAB_SECRET_KEY: sprint4-ci-session-key
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start the production stack
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Verify HTTPS and the application
+        run: |
+          for i in $(seq 1 20); do
+            docker compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > memlab-ci-root.crt && break
+            sleep 2
+          done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost/)" = 308
+          curl --fail --cacert memlab-ci-root.crt https://localhost/
+          SSL_CERT_FILE="$PWD/memlab-ci-root.crt" python3 tests/stack_smoke.py https://localhost
+      - name: Capture the running application
+        run: |
+          python3 -m venv "$RUNNER_TEMP/memlab-browser"
+          source "$RUNNER_TEMP/memlab-browser/bin/activate"
+          python -m pip install 'playwright==1.57.0'
+          python -m playwright install chromium
+          python tests/capture_sprint4.py https://localhost "$RUNNER_TEMP/memlab-screenshots"
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: memlab-sprint-4-screenshots
+          path: ${{ runner.temp }}/memlab-screenshots
+      - name: Collect service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

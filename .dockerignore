@@ -4,4 +4,6 @@
 **/__pycache__
 core/build
 .env
+.env.production
+.env.codespaces
 memlab-sprint1-cpp.zip

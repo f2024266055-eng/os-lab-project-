@@ -1,0 +1,16 @@
+{
+  "name": "MemLab Linux demo",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "MemLab",
+      "onAutoForward": "silent",
+      "protocol": "http"
+    }
+  },
+  "postStartCommand": "bash deploy/start-codespace.sh"
+}

@@ -122,6 +122,88 @@ static void expect_error(const char *label, const char *req, const char *code)
 
 /* --------------------------------------------------- contiguous allocation */
 
+static void test_alloc_policies()
+{
+    const char *policies[] = {"first_fit", "best_fit", "worst_fit", "next_fit"};
+    const int starts[] = {0, 85, 35, 85};
+    for (size_t i = 0; i < 4; ++i) {
+        char req[1500];
+        snprintf(req, sizeof req,
+            "{\"op\":\"alloc\",\"total_memory\":100,\"policy\":\"%s\",\"operations\":["
+            "{\"type\":\"alloc\",\"pid\":\"A\",\"size\":20},{\"type\":\"alloc\",\"pid\":\"B\",\"size\":15},"
+            "{\"type\":\"alloc\",\"pid\":\"C\",\"size\":30},{\"type\":\"alloc\",\"pid\":\"D\",\"size\":10},"
+            "{\"type\":\"alloc\",\"pid\":\"E\",\"size\":10},{\"type\":\"free\",\"pid\":\"A\"},"
+            "{\"type\":\"free\",\"pid\":\"C\"},{\"type\":\"alloc\",\"pid\":\"X\",\"size\":12}]}",
+            policies[i]);
+        int rc;
+        JVal *result = run(req, &rc);
+        CHECK(rc == 0, "%s should succeed", policies[i]);
+        ck_num(result, "steps.7.start", starts[i]);
+        ck_num(result, "stats.free", 53);
+        ck_num(result, "stats.internal_fragmentation", 0);
+        json_free(result);
+    }
+}
+
+static void test_alloc_coalescing()
+{
+    int rc;
+    JVal *result = run(
+        "{\"op\":\"alloc\",\"total_memory\":100,\"policy\":\"next_fit\",\"operations\":["
+        "{\"type\":\"alloc\",\"pid\":\"A\",\"size\":20},{\"type\":\"alloc\",\"pid\":\"B\",\"size\":40},"
+        "{\"type\":\"alloc\",\"pid\":\"C\",\"size\":10},{\"type\":\"free\",\"pid\":\"C\"},"
+        "{\"type\":\"free\",\"pid\":\"B\"},{\"type\":\"alloc\",\"pid\":\"X\",\"size\":15},"
+        "{\"type\":\"alloc\",\"pid\":\"Y\",\"size\":52},{\"type\":\"alloc\",\"pid\":\"X\",\"size\":2},"
+        "{\"type\":\"free\",\"pid\":\"unknown\"}]}", &rc);
+    CHECK(rc == 0, "next fit with merged hole should succeed");
+    ck_num(result, "steps.5.start", 70);
+    ck_str(result, "steps.6.outcome", "insufficient_contiguous_memory");
+    ck_str(result, "steps.7.outcome", "duplicate_pid");
+    ck_str(result, "steps.8.outcome", "unknown_pid");
+    ck_num(result, "stats.free", 65);
+    ck_num(result, "stats.external_fragmentation", 15);
+    ck_len(result, "blocks", 4);
+    json_free(result);
+    expect_error("invalid pid",
+        "{\"op\":\"alloc\",\"total_memory\":100,\"policy\":\"first_fit\","
+        "\"operations\":[{\"type\":\"alloc\",\"pid\":\"bad id\",\"size\":1}]}", "invalid_field");
+}
+
+static void test_paging_translation()
+{
+    int rc;
+    JVal *result = run(
+        "{\"op\":\"paging\",\"page_size\":4,\"frame_count\":3,\"tlb_size\":2,"
+        "\"page_table\":[{\"page\":1,\"frame\":1}],\"addresses\":[4,7,16,20,7,4,24]}", &rc);
+    CHECK(rc == 0, "paging translation should succeed");
+    ck_bool(result, "steps.0.page_fault", 0);
+    ck_bool(result, "steps.1.tlb_hit", 1);
+    ck_num(result, "steps.1.physical_address", 7);
+    ck_bool(result, "steps.2.page_fault", 1);
+    ck_num(result, "steps.2.frame", 0);
+    ck_num(result, "steps.3.frame", 2);
+    ck_bool(result, "steps.4.tlb_hit", 0);
+    ck_bool(result, "steps.5.tlb_hit", 1);
+    ck_null(result, "steps.6.physical_address");
+    ck_num(result, "summary.tlb_hits", 2);
+    ck_num(result, "summary.tlb_misses", 5);
+    ck_num(result, "summary.page_faults", 3);
+    ck_num(result, "summary.unmapped", 1);
+    json_free(result);
+
+    result = run("{\"op\":\"paging\",\"page_size\":4,\"frame_count\":1,\"tlb_size\":0,"
+                 "\"addresses\":[0,1]}", &rc);
+    CHECK(rc == 0, "paging with disabled TLB should succeed");
+    ck_num(result, "summary.tlb_hits", 0);
+    ck_num(result, "steps.1.physical_address", 1);
+    json_free(result);
+    expect_error("negative address",
+        "{\"op\":\"paging\",\"page_size\":4,\"frame_count\":1,\"addresses\":[-1]}", "invalid_field");
+    expect_error("duplicate frame",
+        "{\"op\":\"paging\",\"page_size\":4,\"frame_count\":1,\"addresses\":[0],"
+        "\"page_table\":[{\"page\":0,\"frame\":0},{\"page\":1,\"frame\":0}]}", "invalid_field");
+}
+
 /* --------------------------------------------------------- page replacement */
 
 static void replace_req(char *buf, size_t n, const char *alg, int frames, const char *ref)
@@ -385,9 +467,9 @@ static void test_max_replace(void)
 
 int main(void)
 {
-    /* Exercise dispatch for the two teammate modules pending integration. */
-    expect_error("allocation dispatch", "{\"op\":\"alloc\"}", "not_implemented");
-    expect_error("paging dispatch", "{\"op\":\"paging\"}", "not_implemented");
+    test_alloc_policies();
+    test_alloc_coalescing();
+    test_paging_translation();
     test_belady();
     test_textbook_string();
     test_lru_small();
