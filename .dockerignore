@@ -1,0 +1,7 @@
+.git
+**/node_modules
+**/dist
+**/__pycache__
+core/build
+.env
+memlab-sprint1-cpp.zip
