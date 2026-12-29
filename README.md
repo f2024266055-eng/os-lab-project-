@@ -12,6 +12,8 @@ Open [MemLab](http://localhost:8080) and create an account to use Saved Traces. 
 
 ## Run on Linux
 
+[Open the public MemLab demo](https://memlab-public-demo-gxw97p9wpjq72v56g-8080.app.github.dev). The app runs on Linux in GitHub Codespaces, and the URL works while the Codespace is active.
+
 The included dev container runs MemLab in GitHub Codespaces and forwards port 8080. A public forwarded port provides an HTTPS URL for a classroom demo while the Codespace is running. The [deployment guide](docs/sprint-4/deployment.md) also covers a continuously running Linux server.
 
 ## Core and tests
@@ -29,7 +31,7 @@ The core supports First, Best, Worst and Next Fit, page-table translation with a
 
 ## Belady’s anomaly
 
-The Compose smoke test sends the reference string `1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5` through Flask to the compiled C++ engine.
+The public Linux smoke test sent the reference string `1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5` through Flask to the compiled C++ engine. The [GitHub Actions HTTPS run](https://github.com/f2024266055-eng/os-lab-project-/actions/runs/52576520361) reproduced the same results.
 
 | FIFO frame count | Page faults | Page hits |
 | --- | ---: | ---: |
@@ -40,6 +42,9 @@ Adding a fourth frame causes one more page fault under FIFO. The [verification w
 
 ## Sprint 4 evidence
 
+- [Login screenshot](docs/sprint-4/screenshots/login.png)
+- [Saved Traces screenshot](docs/sprint-4/screenshots/saved-traces.png)
+- [Contiguous memory map screenshot](docs/sprint-4/screenshots/allocation.png)
 - [Retrospective](docs/retros/sprint-4.md)
 - [Replacement-engine cross-review](docs/sprint-4/replacement-review.md)
 - [Team demo script](docs/sprint-4/demo-script.md)

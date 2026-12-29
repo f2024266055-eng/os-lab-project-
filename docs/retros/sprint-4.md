@@ -7,4 +7,5 @@
 - Added the missing allocation and paging engines and wired them into the shared C++ executable, API and automated tests.
 - Prepared the public Linux demo and added an HTTPS Compose test that records FIFO fault counts and captures actual application screens.
 - Documented the protocol and deployment steps, recorded the replacement-engine cross-review, and added the final submission checklist.
-- Verify the public URL while the Codespace is running and collect the team demo video link before tagging the final release.
+- Published the [Linux Codespaces demo](https://memlab-public-demo-gxw97p9wpjq72v56g-8080.app.github.dev) on port 8080. Public HTTPS checks passed for account flows, trace persistence and isolation, and all three simulation endpoints. FIFO returned 9 faults with three frames and 10 with four.
+- Collect the team demo video link before tagging the final release.
