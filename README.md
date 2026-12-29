@@ -5,7 +5,7 @@
 
 MemLab is an interactive, full-stack memory management visualizer powered by a Linux C/C++ OS core. It visualizes contiguous memory allocation, paging with TLB translation, and page replacement algorithms—including side-by-side proof of Belady's Anomaly.
 
-- **Live Deployment:** `<Add public Linux URL here>`
+- **Live Deployment:** `https://memlab-public-demo-gxw97p9wpjq72v56g-8080.app.github.dev/`
 - **Demo Video (60–90s):** `<Add YouTube / Drive demo video link here>`
 - **Sprint 4 Release Tag:** `v1.0`
 
