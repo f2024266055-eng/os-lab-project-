@@ -26,6 +26,7 @@ services:
       MYSQL_USER: memlab
       MYSQL_PASSWORD: ${MEMLAB_DB_PASSWORD:-memlab-local}
       MEMLAB_SECRET_KEY: ${MEMLAB_SECRET_KEY:-}
+      MEMLAB_COOKIE_SECURE: ${MEMLAB_COOKIE_SECURE:-0}
     depends_on:
       db:
         condition: service_healthy

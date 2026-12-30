@@ -1,0 +1,1 @@
+{"op":"alloc","total_memory":64,"policy":"best_fit","operations":[{"type":"alloc","pid":"A","size":18},{"type":"alloc","pid":"B","size":24},{"type":"free","pid":"A"},{"type":"alloc","pid":"C","size":9}]}

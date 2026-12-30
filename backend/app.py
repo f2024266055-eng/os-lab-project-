@@ -144,15 +144,10 @@ def health():
     return jsonify(status="ok")
 
 
-def run_c_binary(pages, frame_count, algorithm):
-    if not C_REPLACEMENT_BIN:
-        return simulate_replacement(pages, frame_count, algorithm)
+def run_core(payload):
     process = subprocess.run(
         [C_REPLACEMENT_BIN],
-        input=json.dumps({
-            "op": "replace", "algorithm": algorithm.lower(),
-            "frames": frame_count, "reference": pages,
-        }),
+        input=json.dumps(payload),
         text=True,
         capture_output=True,
         timeout=5,
@@ -162,6 +157,16 @@ def run_c_binary(pages, frame_count, algorithm):
     result = json.loads(process.stdout)
     if process.returncode == 1:
         raise ValueError(result["error"]["message"])
+    return result
+
+
+def run_c_binary(pages, frame_count, algorithm):
+    if not C_REPLACEMENT_BIN:
+        return simulate_replacement(pages, frame_count, algorithm)
+    result = run_core({
+        "op": "replace", "algorithm": algorithm.lower(),
+        "frames": frame_count, "reference": pages,
+    })
     summary = result["summary"]
     return {
         "algorithm": result["algorithm"].upper(),
@@ -172,6 +177,23 @@ def run_c_binary(pages, frame_count, algorithm):
         "hit_ratio": summary["hit_ratio"],
         "snapshots": result["steps"],
     }
+
+
+@app.post("/api/simulate/allocation")
+@app.post("/api/simulate/paging")
+def simulate_core_module():
+    if not C_REPLACEMENT_BIN:
+        return error("The compiled simulation core is unavailable.", 503)
+    operation = "alloc" if request.path.endswith("/allocation") else "paging"
+    try:
+        return jsonify(run_core({**json_body(), "op": operation}))
+    except subprocess.TimeoutExpired:
+        return error("Simulation timed out.", 504)
+    except (json.JSONDecodeError, RuntimeError, OSError, KeyError):
+        app.logger.exception("Simulation core failed")
+        return error("Simulation engine failed.", 502)
+    except ValueError as exc:
+        return error(str(exc), 400)
 
 
 @app.post("/api/simulate/replacement")

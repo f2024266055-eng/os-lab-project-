@@ -10,8 +10,7 @@ CXXFLAGS ?= -O2
 CXXFLAGS += -std=c++17 -D_POSIX_C_SOURCE=200809L $(WARN)
 LDLIBS  := -lm
 
-# Override MODULE_SRC when linking the real allocation or paging implementations.
-MODULE_SRC ?= src/stubs.cpp
+MODULE_SRC ?= src/allocation.cpp src/paging.cpp src/stubs.cpp
 LIB_SRC := src/util.cpp src/json.cpp src/replace.cpp src/handler.cpp $(MODULE_SRC)
 HDR     := src/memlab.h
 

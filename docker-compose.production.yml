@@ -1,0 +1,36 @@
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      MYSQL_PASSWORD: ${MEMLAB_DB_PASSWORD:?Set MEMLAB_DB_PASSWORD}
+
+  backend:
+    restart: unless-stopped
+    environment:
+      MYSQL_PASSWORD: ${MEMLAB_DB_PASSWORD:?Set MEMLAB_DB_PASSWORD}
+      MEMLAB_SECRET_KEY: ${MEMLAB_SECRET_KEY:?Set MEMLAB_SECRET_KEY}
+      MEMLAB_COOKIE_SECURE: "1"
+
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      MEMLAB_DOMAIN: ${MEMLAB_DOMAIN:?Set MEMLAB_DOMAIN}
+    depends_on:
+      frontend:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

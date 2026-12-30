@@ -29,6 +29,15 @@ def run(base_url):
             return json.loads(raw) if raw else None
 
     call(first, "GET", "/health", 200)
+    allocation = call(first, "POST", "/simulate/allocation", 200, {
+        "total_memory": 32, "policy": "first_fit",
+        "operations": [{"type": "alloc", "pid": "A", "size": 12}],
+    })
+    assert allocation["blocks"][0]["pid"] == "A" and allocation["stats"]["free"] == 20
+    paging = call(first, "POST", "/simulate/paging", 200, {
+        "page_size": 4, "frame_count": 2, "addresses": [1, 3, 6],
+    })
+    assert paging["summary"]["tlb_hits"] == 1 and paging["steps"][2]["physical_address"] == 6
     call(first, "GET", "/traces", 401)
     call(first, "GET", "/auth/session", 401)
     suffix = uuid.uuid4().hex[:12]
@@ -66,6 +75,9 @@ def run(base_url):
     result = call(anonymous, "POST", "/simulate/replacement", 200,
                   {**simulation, "frame_count": 4, "save_run": False})
     assert result["page_faults"] == 10 and "run_id" not in result
+    for measurement in (saved, result):
+        print(f"FIFO, {measurement['frame_count']} frames: "
+              f"{measurement['page_faults']} faults, {measurement['page_hits']} hits")
     call(first, "DELETE", trace_path, 200)
     call(first, "GET", trace_path, 404)
     print("Stack smoke test passed")

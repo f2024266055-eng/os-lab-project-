@@ -3,7 +3,7 @@
   "info": {
     "title": "MemLab API",
     "version": "0.3.0",
-    "description": "The Compose backend exposes account sessions, saved traces, simulation history, and page replacement. C++ allocation and paging endpoints depend on teammate module integration."
+    "description": "The Compose backend exposes account sessions, saved traces, simulation history, contiguous allocation, paging and page replacement."
   },
   "servers": [
     {
@@ -788,6 +788,290 @@
           },
           "500": {
             "description": "Database operation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/simulate/allocation": {
+      "post": {
+        "summary": "Simulate contiguous allocation and freeing",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "total_memory",
+                  "policy",
+                  "operations"
+                ],
+                "properties": {
+                  "total_memory": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1048576
+                  },
+                  "policy": {
+                    "enum": [
+                      "first_fit",
+                      "best_fit",
+                      "worst_fit",
+                      "next_fit"
+                    ]
+                  },
+                  "operations": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "type",
+                            "pid",
+                            "size"
+                          ],
+                          "properties": {
+                            "type": {
+                              "const": "alloc"
+                            },
+                            "pid": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.-]{1,15}$"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1048576
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "type",
+                            "pid"
+                          ],
+                          "properties": {
+                            "type": {
+                              "const": "free"
+                            },
+                            "pid": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.-]{1,15}$"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "example": {
+                "total_memory": 64,
+                "policy": "best_fit",
+                "operations": [
+                  {
+                    "type": "alloc",
+                    "pid": "A",
+                    "size": 18
+                  },
+                  {
+                    "type": "alloc",
+                    "pid": "B",
+                    "size": 24
+                  },
+                  {
+                    "type": "free",
+                    "pid": "A"
+                  },
+                  {
+                    "type": "alloc",
+                    "pid": "C",
+                    "size": 9
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Final block map, fragmentation statistics and operation outcomes"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Engine execution failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Compiled engine unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Engine timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/simulate/paging": {
+      "post": {
+        "summary": "Translate logical addresses with a page table and TLB",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "page_size",
+                  "frame_count",
+                  "addresses"
+                ],
+                "properties": {
+                  "page_size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1048576
+                  },
+                  "frame_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  },
+                  "tlb_size": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16,
+                    "default": 4
+                  },
+                  "addresses": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10485759999
+                    }
+                  },
+                  "page_table": {
+                    "type": "array",
+                    "maxItems": 1024,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "frame"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9999
+                        },
+                        "frame": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4095
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "page_size": 16,
+                "frame_count": 2,
+                "tlb_size": 2,
+                "page_table": [
+                  {
+                    "page": 0,
+                    "frame": 1
+                  }
+                ],
+                "addresses": [
+                  2,
+                  8,
+                  17,
+                  18,
+                  39
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-address translations and TLB and fault counters"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Engine execution failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Compiled engine unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Engine timed out",
             "content": {
               "application/json": {
                 "schema": {
